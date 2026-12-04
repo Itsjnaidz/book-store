@@ -75,7 +75,7 @@ async function createCoupon(data) {
 
 async function updateCoupon(id, data) {
   const coupon = await Coupon.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!coupon) throw new AppError(404, "COUPON_NOT_FOUND", "Coupon not found");

@@ -1,3 +1,40 @@
+﻿# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+
+# Test and local tool output
+coverage/
+**/coverage/
+.vite/
+.cache/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Private keys
+*.pem
+*.key
+
+# Operating system files
+.DS_Store
+Thumbs.db
 
 # Local backup of previous nested Git repository
 /backend-git-backup/

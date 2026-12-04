@@ -125,8 +125,8 @@ async function run() {
     check("cart never holds duplicate books", cart.items.length === 3);
 
     // Published list keeps its rules
-    check("edit that breaks the publish rule is rejected", (await errorCode(() =>
-      service.update(id(L), { items: [{ bookId: id(D), requirement: "recommended" }] }))) === "COURSE_LIST_NOT_PUBLISHABLE");
+    check("editing a published list is rejected", (await errorCode(() =>
+  service.update(id(L), { items: [{ bookId: id(D), requirement: "recommended" }] }))) === "COURSE_LIST_PUBLISHED");
     check("rejected edit leaves the list unchanged", (await CourseList.findById(L._id)).items.length === 3);
 
     

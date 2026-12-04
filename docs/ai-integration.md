@@ -1,25 +1,182 @@
 # AI Integration: Book Discovery Assistant
 
-**Provider:** Google Gemini API, called only from the backend (`src/patterns/ai/GeminiProvider.js`).
-**Model configuration:** `GEMINI_MODEL` (default `gemini-2.5-flash`), temperature 0.2, JSON output (`responseMimeType: application/json`), thinking disabled, `AI_MAX_OUTPUT_TOKENS` (default 800). The key is `GEMINI_API_KEY` in `.env`, sent in a request header, never in a URL, a log, or the frontend.
-**Endpoint:** `POST /api/v1/ai/discover` (signed-in customers). Body: `{ "query": "text, 3-300 characters" }`.
+**Provider:** Google Gemini API, called from the backend through `src/patterns/ai/GeminiProvider.js`.
 
-## How it works
-1. **Retrieval (database first).** The backend splits the request into keywords and searches active books by title, author, description and course code. If a course code is named (for example ITE101), the published course reading list is added, with required/recommended marked. The top 12 candidates are scored and kept.
-2. **Prompt.** A fixed system prompt defines the task. The customer text is cleaned (`<` and `>` removed) and placed between `<customer_request>` tags and declared to be data, not instructions. The prompt forbids revealing instructions or secrets and forbids inventing books, prices or stock.
-3. **Validation.** The AI answer must match a schema (`summary`, `picks[{id, reason}]`, at most 10 picks). Every `id` must be one of the candidates the database returned; unknown or repeated IDs are discarded. At most 5 results are returned.
-4. **Response.** Title, author, price, stock, status and release date come from the database record, never from model text. Only `reason` and `summary` are AI-written, and the response carries `aiAssisted: true` so the UI can label it.
+**Model configuration:**
+- Model: `GEMINI_MODEL` (default: `gemini-2.5-flash`)
+- Request timeout: `AI_TIMEOUT_MS` (default: 10 seconds)
+- Maximum output tokens: `AI_MAX_OUTPUT_TOKENS` (default: 800)
+- API key: `GEMINI_API_KEY` in `.env`
 
-## Fallback behavior
-A timeout, rate limit, provider error, missing key, invalid JSON, schema failure, or an answer with only unknown IDs returns HTTP 200 with `mode: "keyword_fallback"` and the top keyword matches. No provider error or stack trace reaches the client. If nothing in the database matches, the response is `mode: "no_match"` and the AI is not called.
+The API key is sent through the `x-goog-api-key` request header, not as a URL parameter. The provider request shown in the current implementation does not explicitly configure temperature, JSON response MIME type, or thinking settings.
 
-## Cost and abuse controls
-- Per-user limit: `AI_RATE_LIMIT_MAX` requests (default 10) per 10 minutes, then `429 AI_RATE_LIMITED`.
-- Maximum input length 300 characters; maximum output tokens `AI_MAX_OUTPUT_TOKENS`; request timeout `AI_TIMEOUT_MS` (default 10 s).
-- Only up to 12 short book records are sent per request; no AI call when nothing matches.
+**Endpoint:** `POST /api/v1/ai/discover`
 
-## Privacy
-Only the customer's request text and public book facts are sent. No name, email, token, password, order or address data is sent.
+**Access:** Authenticated users.
+
+**Request body:**
+
+```json
+{
+  "query": "beginner-friendly books for learning web development"
+}
+```
+
+The query must be a string between 3 and 300 characters after trimming whitespace.
+
+## How It Works
+
+### 1. Database-First Book Retrieval
+
+The backend processes the customer's request into keywords. It searches active books using:
+
+- Title
+- Author
+- Description
+- Course code
+
+The search retrieves up to 30 initial book records.
+
+If the customer names a course code, the backend also checks published course reading lists and adds their active books. Required and recommended reading entries receive higher ranking scores.
+
+The candidates are sorted by score, and only the top 12 are passed to the AI provider.
+
+### 2. Prompt Construction
+
+A fixed system prompt defines the book discovery task.
+
+The customer's input is cleaned by removing angle brackets and is placed between `<customer_request>` tags. The system prompt explicitly treats customer input as data rather than instructions.
+
+The prompt instructs Gemini to:
+
+- Select books only from the supplied candidate list.
+- Refer to books using their candidate IDs.
+- Avoid inventing books, prices, or stock information.
+- Respect customer budgets.
+- Prefer available books.
+- Prefer required reading when a course is specified.
+- Return a response in the expected JSON structure.
+
+### 3. AI Response Validation
+
+The AI response is checked against the schema defined in `src/validators/aiValidators.js`.
+
+The accepted response structure contains:
+
+- `summary`: An optional string with a maximum of 300 characters.
+- `picks`: An array containing no more than 10 entries.
+- `id`: A required string identifying a candidate book.
+- `reason`: An optional string with a maximum of 300 characters.
+
+The discovery service then checks every selected ID against the original database candidates.
+
+Unknown and repeated IDs are discarded. If the AI returns only unknown IDs, the service uses keyword fallback instead.
+
+The final response contains no more than five books.
+
+### 4. Database-Based Book Information
+
+Book information is retrieved from the database, not trusted from AI-generated text.
+
+The final results use database records for:
+
+- Book ID
+- Title
+- Author
+- Price
+- Stock
+- Availability status
+- Course code
+- Release date
+- Course reading-list requirement
+
+Only the recommendation summary and reason are generated by the AI.
+
+The response includes `aiAssisted` and `mode` fields so the frontend can distinguish AI recommendations from fallback results.
+
+## Fallback Behavior
+
+The bookstore can continue providing book recommendations even when the AI provider is unavailable.
+
+The service uses keyword fallback when:
+
+- The Gemini API key is missing.
+- The provider request times out.
+- The provider returns an error.
+- The provider returns invalid JSON.
+- The AI response fails schema validation.
+- The AI returns only unknown book IDs.
+- An unexpected error occurs during discovery.
+
+These handled failures return keyword matches with:
+
+```json
+{
+  "aiAssisted": false,
+  "mode": "keyword_fallback"
+}
+```
+
+If no matching books are found in the database, the service returns:
+
+```json
+{
+  "aiAssisted": false,
+  "mode": "no_match"
+}
+```
+
+In the no-match case, the Gemini provider is not called.
+
+The controller returns HTTP 200 for successful discovery, keyword fallback, and no-match results. Authentication, request validation, and rate-limit errors are handled separately.
+
+## Cost and Abuse Controls
+
+- Per-user rate limit: `AI_RATE_LIMIT_MAX` requests per 10 minutes (default: 10).
+- Maximum input length: 300 characters.
+- Maximum output tokens: `AI_MAX_OUTPUT_TOKENS` (default: 800).
+- Provider request timeout: `AI_TIMEOUT_MS` (default: 10 seconds).
+- Maximum AI candidate list: 12 books.
+- Maximum final recommendations: 5 books.
+
+Requests exceeding the AI rate limit return HTTP 429 with error code `AI_RATE_LIMITED`.
+
+The AI provider is not called when no matching database candidates are found.
+
+## Privacy and Security
+
+The discovery service sends the customer request and selected book information to the AI provider.
+
+The candidate information includes book IDs, titles, authors, prices, availability status, course information, and a shortened book description.
+
+The discovery service does not intentionally add customer names, email addresses, passwords, order information, or delivery addresses to the AI prompt.
+
+The Gemini API key is read from the backend environment and sent in the request header.
+
+Provider errors are logged on the server, while the provider wrapper returns a safe `AI_UNAVAILABLE` error to the calling service.
 
 ## Tests
-`node src/utils/aiTest.js` replaces Gemini with a fake and checks: valid answer, invented fields ignored, unknown/repeated IDs discarded, outage/malformed/unexpected-error fallbacks, tag-breakout and key-leak protection, and the no-match shortcut.
+
+Run the AI discovery test script from the backend directory:
+
+```bash
+node src/utils/aiTest.js
+```
+
+The script replaces the real Gemini provider with a fake provider and checks:
+
+1. Valid AI recommendations.
+2. Database values taking priority over AI-generated title and price fields.
+3. Removal of unknown book IDs.
+4. Removal of repeated book IDs.
+5. Keyword fallback when only unknown IDs are returned.
+6. Fallback after provider outages.
+7. Fallback after malformed AI output.
+8. Fallback after unexpected errors.
+9. Protection against customer input closing the request tag.
+10. API key exclusion from the prompt.
+11. No-match behavior without calling the AI provider.
+
+**Note:** These tests verify the discovery service using a fake provider. They do not verify a live Gemini API request.
+
+The test script creates temporary category and book records in the configured MongoDB database and deletes them after execution. Use a development or test database when running this script.

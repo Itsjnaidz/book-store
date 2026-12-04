@@ -56,7 +56,7 @@ async function reserveStock(items) {
     const updated = await Book.findOneAndUpdate(
       { _id: item.book, isActive: true, stock: { $gte: item.quantity } },
       { $inc: { stock: -item.quantity } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!updated) {

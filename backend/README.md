@@ -65,13 +65,13 @@ Never share or commit your actual `.env` file. Use secure, unique secrets.
 
 ## 5. Running the Backend
 
-Development mode:
+**Development mode:**
 
 ```bash
 npm run dev
 ```
 
-Production mode:
+**Production mode:**
 
 ```bash
 npm start
@@ -87,7 +87,9 @@ http://localhost:5000/api/v1
 
 The project includes Swagger/OpenAPI documentation.
 
-Open the Swagger documentation route configured in the application to view available endpoints, request formats, and response information.
+Open Swagger UI in your browser to view available endpoints, request formats, and response information:
+
+http://localhost:5000/api-docs
 
 ## 7. Main API Modules
 
@@ -115,8 +117,8 @@ Users must provide a valid bearer token when accessing protected endpoints.
 
 Two primary roles are supported:
 
-- Customer: accesses customer functions such as cart and orders.
-- Admin: accesses administrative functions such as product, category, and order management.
+- **Customer:** Accesses customer functions such as cart and orders.
+- **Admin:** Accesses administrative functions such as product, category, and order management.
 
 Example authorization header:
 
@@ -132,14 +134,20 @@ Run the automated test suite:
 npm test
 ```
 
-The previously recorded test result was:
+The latest automated test run completed successfully:
 
-- 6 test suites passed
-- 53 tests passed
+- Test Suites: 6 passed, 6 total
+- Tests: 53 passed, 53 total
+- Snapshots: 0 total
 
 ## 10. Postman API Testing
 
 The project includes a Postman collection and environment.
+
+The files are located in the `postman` directory:
+
+- `Book Store API.postman_collection.json`
+- `Book Store - Local.postman_environment.json`
 
 Use Postman to test:
 

@@ -17,7 +17,7 @@ async function run() {
   const user = await User.findOneAndUpdate(
     { email: email.toLowerCase() },
     { role: "admin" },
-    { new: true }
+    { returnDocument: "after" }
   );
   console.log(user ? `${user.email} is now an admin` : "User not found");
   await mongoose.disconnect();

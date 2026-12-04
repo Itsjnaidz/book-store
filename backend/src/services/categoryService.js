@@ -12,7 +12,7 @@ async function createCategory(data) {
 
 async function updateCategory(id, data) {
   const category = await Category.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!category) {

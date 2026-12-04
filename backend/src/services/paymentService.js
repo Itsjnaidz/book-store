@@ -78,7 +78,7 @@ async function markPaid(order, payment, actor, note) {
       $set: { status: "paid", paidAt: new Date() },
       $push: { statusHistory: { status: "paid", actor, note, at: new Date() } },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) return Order.findById(order._id); // another request got there first
 
@@ -142,7 +142,7 @@ async function startPayment(orderId, userId) {
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, status: "pending_payment" },
     { $set: { paymentSessionId: session.sessionId } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) {
     throw new AppError(409, "ORDER_NOT_PAYABLE", "The order changed while starting payment");

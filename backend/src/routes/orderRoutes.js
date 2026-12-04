@@ -239,6 +239,8 @@ router.post("/admin/sweep", admin, orderController.adminSweep);
  *         description: Invalid checkout data or missing Idempotency-Key
  */
 router.post("/", validate(checkoutSchema), orderController.checkout);
+router.post("/:id/pay", orderController.pay);
+router.get("/:id/payment-status", orderController.paymentStatus);
 
 /**
  * @swagger

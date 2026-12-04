@@ -28,7 +28,7 @@ async function transition(orderId, from, to, actor, note = "") {
       $set: { status: to },
       $push: { statusHistory: { status: to, actor, note, at: new Date() } },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw illegalTransition(from, to);
   return updated;
@@ -47,7 +47,7 @@ async function releaseReservations(orderId, reason) {
     const book = await Book.findByIdAndUpdate(
       r.book,
       { $inc: { stock: r.quantity } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (book) {
       await StockLog.create({

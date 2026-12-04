@@ -2,6 +2,10 @@
 process.env.JWT_SECRET = "test-secret-for-jest-only";
 process.env.JWT_EXPIRES_IN = "1d";
 
+jest.mock("../src/patterns/payment", () => ({
+  getPaymentProvider: jest.fn(),
+}));
+
 jest.mock("../src/models/User", () => ({
   findById: jest.fn(),
 }));
@@ -36,6 +40,7 @@ const request = require("supertest");
 const jwt = require("jsonwebtoken");
 const app = require("../src/app");
 
+const paymentFactory = require("../src/patterns/payment");
 const User = require("../src/models/User");
 const checkoutService = require("../src/services/checkoutService");
 const orderService = require("../src/services/orderService");
@@ -80,6 +85,10 @@ describe("Order and Payment Webhook APIs", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+  paymentFactory.getPaymentProvider.mockReturnValue({
+  name: "paymongo",
+});
 
     User.findById.mockImplementation(async (id) => {
       if (id === adminUser._id) return adminUser;

@@ -117,7 +117,7 @@ async function updateBook(id, data) {
   }
 
   const book = await Book.findByIdAndUpdate(id, data, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!book) throw new AppError(404, "BOOK_NOT_FOUND", "Book not found");
